@@ -159,6 +159,7 @@ R1 ---------- R2
 - 2-Way : When R1 gets a HELLO back from R2, in it's HELLO it will see it's own Router ID as a neighbor in R2's neighbor list. It will transition to 2 way State and add R2's Router ID in it's own neighbor list.
 
 <In-2-Way-State-DR-&-BDR-will-be-selected-in-a-Multi-access-network>
+# Above 3 states are needed to create adjacency between routers.
 
 
 <Now-Both-Routers-Are-In-2-Way-State-Now-The-Synchronization-Process-for-their-OSPF-LSDB-TABLE-will-start>
@@ -191,4 +192,150 @@ R1 ---------- R2
 - Full State has reached as both router's LSDB's are in synchronization.
 
 <In-This-Way-Both-Routers-are-in-full-convergence-,-as-their-LSDBs-are-in-synchronization>
+
+
+# Final RAW STATES:
+
+- Neighbor Router Adjacency
+- Exchanging Router Information
+- Calculating Best Routes & reaching convergence
+  
+
+
+
+===============================================================================================================================
+
+# OSPF Configurations:
+
+
+
+--------
+
+# Router ID Configuration:
+--------------------------
+
+- Router ID is chosen in this order:
+
+  - Router ID configured explicitly
+  - If no RID is explicitly configured, then the highest IP address of Loopback interface configured
+  - If no loopback interface is configured, then use highest active configured IPv4 address of physical interfaces.
+
+
+# Network Configuration
+-----------------------
+
+- This tells that any interface on router matches the network address and wildcard mask defined must be included in OSPF process.
+- And router will advertise those matching interfaces to other routers in the area defined in syntax.
+- The router will send and receive <HELLO> packets on those interfaces
+
+<network 'network-address' 'wildcard-mask' area 'area-id'>
+
+- You can make an interface part of ospf process ID and advertise it's network without using network command.
+
+<conf t>
+<int g/0/0/0>
+<ip ospf 'process'ID' area 'Area-ID'>
+
+
+# Passive Interface:
+--------------------
+
+- Sometimes we want that the interface which we included into OSPF process and advertise it's network to other neighbors using <network> command or directly configuring the interface it self with respective OSPF process ID should not receive or sent out of it any OSPF <HELLO> packets.Because on those interfaces no other Router is connected & sending continuous <HELLO> packets will be just 
+  - inefficient usage of BW
+  - inefficient usage of Resources
+  - Increased Risk of security
+
+<router ospf 1>
+<passive-interface GigabitEthernet 0/0/0>
+
+<passive-interface default>  --> Makes all interfaces passive, so to allow "HELLO" packets on some interfaces, specific config will be done
+<conf t>
+<interface GigabitEthernet 0/0/1>
+<no passive-interface>
+
+
+# Point to Point Network:
+-------------------------
+
+- If two Routers are directly connected, then there is not need to select DR/BDR during Ex-start, which is necessary in multi-access network / Broadcast network .
+- For this, use a point to point network command to disable DR/BDR election.
+
+<ip ospf network point-to-point>
+
+- When a loopback interface is included into the OSPF process, then only the /32 IP address of that interface will be advertised. But If we want to advertise the network of that loopback interface, use below command.
+
+<conf t> 
+<int loopback 1>
+<ip ospf network point-to-point>
+
+
+# Multi-Access Network:
+-----------------------
+
+- Router connect in a multi-access / broadcast network.
+- This network will have DR and BDR
+- All other routers will be DROTHER
+- All DROTHERs will send OSPF packets to multiaccess address : 224.0.0.6
+- Only DR and BDR will listen for OSPF packets from DROTHER for 224.0.0.6
+- Then DR will flood the LSA to rest of DROTHERs on IP 224.0.0.5
+
+
+<FULL/DROTHER : 'Router1' is having full adjacency will a router, the adjacent router is a DROther, so itself must be 'DR/BDR'>
+
+<FULL/DR : 'Router1' is having full adjacency will a router, the adjacent router is a 'DR', so itself must be 'DROther'>
+
+<FULL/BDR : 'Router1' is having full adjacency will a router, the adjacent router is a 'BDR', so itself must be 'DROther'>
+
+<T2-WAY/DROTHER : 'Router1' is having 2-way neighborship with a router, the adjacent router is a 'DROther', so itself is also a 'DROther'>
+
+
+
+
+# DR/BDR Election Process:
+
+- Highest Priority (0-255), default is 1 in multi-access network.
+- Highest Router ID
+
+
+<IMPORTANT-------------------------->
+
+# OSPF Elections are not Pre-emptive
+
+<IMPORTANT-------------------------->
+
+-----------------------------------------------------
+
+
+# OSPF METRIC:
+--------------
+
+
+- OSPF uses <cost> as a metric to indicate better path.
+- <cost = 'reference-BW/Interface-BW'>
+
+- <cost = 100,000,000 / 'Interface-BW'>
+- Any Interface having BW = 100 Mbps or greater gives cost = 1
+- For creating a difference, a new reference BW will be used by router ( to be configured ) larger than 100,000,000.
+- Use Below command
+- <auto-cost reference-bandwidth 1000>
+- Above command will increase the default 100,000,000 by 1000 times ( means it will multiply the 100,000,000 with 1000 to make it larger ).
+
+
+- Set cost of an interface:
+  - <conf t>
+  - <ip ospf cost 'desired-cost'>
+
+
+
+# Default Router Propogation:
+
+- default-information originate
+- Above commands allow the Router to advertises it's default route to 
+
+# Check Hello interval:
+
+- <show ip ospf interface>
+
+
+# SPF does not chooses the path in which includes a fastest single BW link but rather choose the path which includes the fastest Cumulative link (Lowest cost)
 
